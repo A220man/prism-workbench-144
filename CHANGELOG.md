@@ -1,5 +1,19 @@
 # Changelog
 
+## 1.6.0 — work-in-progress checkpoint
+
+Partial code published for continued development. Known issues: STATUS.md.
+
+## 1.5.1 — Real-time Updates checkpoint
+
+### Added
+- WebSocket endpoint `/ws` for real-time agent status
+- Heartbeat message type for agent status broadcasting
+- `broadcastAgentStatus()` function for notifying all connected clients
+- `ws` dependency for WebSocket support
+
+# Changelog
+
 ## 1.5.0 — work-in-progress checkpoint
 
 Partial code published for continued development. Known issues: STATUS.md.

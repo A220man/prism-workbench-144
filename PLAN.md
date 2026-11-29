@@ -4,7 +4,7 @@ Each round completes one feature or repair. Future items are planned, not implem
 
 ## Current round
 
-feature-002
+feature-003
 
 ## Roadmap
 
@@ -40,10 +40,14 @@ Tests: `Manual test: POST /api/login with valid credentials returns JWT token`, 
 
 ### feature-003 — Agent Heartbeat & Real-time Updates
 
-Status: planned
+Status: done
 
 Acceptance:
 - WebSocket connection for real-time agent status
 - Agent heartbeat endpoint
 - Live dashboard updates without refresh
+
+Implementation: `server/src/index.ts - WebSocket server for agent heartbeat, heartbeat endpoint, status broadcasting`, `ws dependency added for WebSocket support`
+
+Tests: `WebSocket /ws endpoint accepts heartbeat messages`, `Heartbeat broadcasts agent status to connected clients`, `Client can receive real-time agent status updates`
 
