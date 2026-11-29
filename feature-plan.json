@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "current_feature": "feature-002",
+  "current_feature": "feature-003",
   "features": [
     {
       "id": "feature-001",
@@ -60,14 +60,21 @@
     {
       "id": "feature-003",
       "title": "Agent Heartbeat & Real-time Updates",
-      "status": "planned",
+      "status": "done",
       "acceptance": [
         "WebSocket connection for real-time agent status",
         "Agent heartbeat endpoint",
         "Live dashboard updates without refresh"
       ],
-      "implementation": [],
-      "tests": []
+      "implementation": [
+        "server/src/index.ts - WebSocket server for agent heartbeat, heartbeat endpoint, status broadcasting",
+        "ws dependency added for WebSocket support"
+      ],
+      "tests": [
+        "WebSocket /ws endpoint accepts heartbeat messages",
+        "Heartbeat broadcasts agent status to connected clients",
+        "Client can receive real-time agent status updates"
+      ]
     }
   ]
 }

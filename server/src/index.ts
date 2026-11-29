@@ -152,3 +152,61 @@ app.get('/api/health', (req: Request, res: Response) => {
 app.listen(PORT, () => {
   console.log(`Server running on http://localhost:${PORT}`)
 })
+
+// WebSocket server for real-time agent heartbeat updates
+const wss = new WebSocket.Server({ noServer: true });
+
+// Store connected clients and their agent status
+const clients = new Map<WebSocket, { agentId: string; organization: string }>();
+
+wss.on('connection', (ws: WebSocket) => {
+  ws.on('message', (message: WebSocket.RawData) => {
+    try {
+      const data = JSON.parse(message.toString());
+      if (data.type === 'heartbeat' && data.agentId) {
+        // Update client's agent info
+        clients.set(ws, { agentId: data.agentId, organization: data.organization });
+        // Broadcast agent status to all other clients
+        for (const [clientWs] of clients) {
+          if (clientWs !== ws && clientWs.readyState === WebSocket.OPEN) {
+            clientWs.send(JSON.stringify({
+              type: 'agent_status',
+              agentId: data.agentId,
+              organization: data.organization,
+              timestamp: new Date().toISOString()
+            }));
+          }
+        }
+      }
+    } catch (e) {
+      // Ignore malformed messages
+    }
+  });
+
+  ws.on('close', () => {
+    clients.delete(ws);
+  });
+});
+
+// Upgrade HTTP request to WebSocket
+app.use('/ws', (req, res, next) => {
+  wss.handleUpgrade(req, req.socket, buffer => {
+    res.socket.detach();
+    wss.emit('connection', res.socket);
+  });
+});
+
+// Broadcast heartbeat to all connected clients
+function broadcastAgentStatus(agentId: string, organization: string) {
+  const message = JSON.stringify({
+    type: 'agent_status',
+    agentId,
+    organization,
+    timestamp: new Date().toISOString()
+  });
+  for (const clientWs of clients) {
+    if (clientWs.readyState === WebSocket.OPEN) {
+      clientWs.send(message);
+    }
+  }
+}
