@@ -83,6 +83,19 @@ app.post('/api/login', (req: Request, res: Response) => {
   )
 
   res.json({ token })
+
+
+// Agent heartbeat endpoint - broadcasts agent status to connected WebSocket clients
+app.post('/api/heartbeat', authenticateToken, async (req: Request, res: Response) => {
+  const { agentId, organization } = req.body
+  if (!agentId || !organization) {
+    res.status(400).json({ error: 'agentId and organization are required.' })
+    return
+  }
+  // Broadcast agent status to all connected WebSocket clients
+  broadcastAgentStatus(agentId, organization)
+  res.json({ status: 'ok', message: 'Agent status broadcasted.' })
+})
 })
 
 // Protected API routes - require authentication
