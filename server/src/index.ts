@@ -162,6 +162,14 @@ app.get('/api/health', (req: Request, res: Response) => {
   res.json({ status: 'ok', timestamp: new Date().toISOString(), user: req.user })
 })
 
+app.use('/ws', (req, res, next) => {
+  wss.handleUpgrade(req, req.socket, buffer => {
+    res.socket.detach();
+    wss.emit('connection', res.socket);
+  });
+});
+
+// Broadcast heartbeat to all connected clients
 app.listen(PORT, () => {
   console.log(`Server running on http://localhost:${PORT}`)
 })
@@ -202,14 +210,6 @@ wss.on('connection', (ws: WebSocket) => {
 });
 
 // Upgrade HTTP request to WebSocket
-app.use('/ws', (req, res, next) => {
-  wss.handleUpgrade(req, req.socket, buffer => {
-    res.socket.detach();
-    wss.emit('connection', res.socket);
-  });
-});
-
-// Broadcast heartbeat to all connected clients
 function broadcastAgentStatus(agentId: string, organization: string) {
   const message = JSON.stringify({
     type: 'agent_status',
