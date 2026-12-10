@@ -2,6 +2,7 @@
 import express, { Request, Response } from 'express';
 import cors from 'cors';
 import { PrismaClient } from '@prisma/client';
+import { WebSocketServer } from 'ws';
 import jwt from 'jsonwebtoken';
 
 const app = express();
@@ -175,7 +176,7 @@ app.listen(PORT, () => {
 })
 
 // WebSocket server for real-time agent heartbeat updates
-const wss = new WebSocket.Server({ noServer: true });
+const wss = new WebSocketServer({ noServer: true });
 
 // Store connected clients and their agent status
 const clients = new Map<WebSocket, { agentId: string; organization: string }>();
