@@ -14,14 +14,61 @@ interface Task {
   assignee: string;
 }
 
+interface WebSocketMessage {
+  type: 'agent_status';
+  agentId: string;
+  organization: string;
+  timestamp: string;
+}
+
 function App() {
   const [agents, setAgents] = useState<Agent[]>([]);
   const [tasks, setTasks] = useState<Task[]>([]);
 
   useEffect(() => {
+    // Initial data fetch
     fetch('/api/agents').then(r => r.json()).then(setAgents);
     fetch('/api/tasks').then(r => r.json()).then(setTasks);
+
+    // WebSocket connection for real-time heartbeat updates
+    const ws = new WebSocket('ws://localhost:' + (process.env.PORT || '3001') + '/ws');
+
+    ws.onmessage = (event) => {
+      try {
+        const msg: WebSocketMessage = JSON.parse(event.data);
+        if (msg.type === 'agent_status') {
+          setAgents(prev => {
+            const existing = prev.find(a => a.id === msg.agentId);
+            if (existing) {
+              return prev.map(a =>
+                a.id === msg.agentId
+                  ? { ...a, status: msg.organization ? msg.organization : a.status }
+                  : a
+              );
+            }
+            // If agent not in list, add it with the status from heartbeat
+            const org = msg.organization || 'default';
+            return [...prev, { id: msg.agentId, name: 'Unknown', role: 'unknown', status: org }];
+          });
+        }
+      } catch (e) {
+        // Ignore malformed messages
+      }
+    };
+
+    ws.onerror = (error) => {
+      console.error('WebSocket error:', error);
+    };
+
+    return () => {
+      ws.close();
+    };
   }, []);
+
+  useEffect(() => {
+    // Broadcast agent status when heartbeat is received from server
+    // (The server broadcasts on its own; we just listen for updates here)
+  }, [agents]);
 
   return (
     <div style={{ padding: '20px', fontFamily: 'system-ui, sans-serif' }}>
