@@ -44,10 +44,10 @@ Status: done
 
 Acceptance:
 - WebSocket connection for real-time agent status
-- Agent heartbeat endpoint
-- Live dashboard updates without refresh
+- Agent heartbeat endpoint (server-side)
+- Live dashboard updates without refresh (UI WebSocket subscription)
 
-Implementation: `server/src/index.ts - WebSocket server for agent heartbeat, heartbeat endpoint, status broadcasting`, `ws dependency added for WebSocket support`
+Implementation: `server/src/index.ts - WebSocket server for agent heartbeat, heartbeat endpoint, status broadcasting`, `ui/src/App.tsx - WebSocket client subscription to /ws endpoint for real-time agent status updates`
 
-Tests: `WebSocket /ws endpoint accepts heartbeat messages`, `Heartbeat broadcasts agent status to connected clients`, `Client can receive real-time agent status updates`
+Tests: `WebSocket /ws endpoint accepts heartbeat messages`, `Heartbeat broadcasts agent status to connected clients`, `Client can receive real-time agent status updates without refresh`
 
