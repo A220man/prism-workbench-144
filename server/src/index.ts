@@ -88,16 +88,16 @@ app.post('/api/login', (req: Request, res: Response) => {
 
 // Agent heartbeat endpoint - broadcasts agent status to connected WebSocket clients
 app.post('/api/heartbeat', authenticateToken, async (req: Request, res: Response) => {
-  const { agentId, organization } = req.body
+  const { agentId, organization, status } = req.body
   if (!agentId || !organization) {
     res.status(400).json({ error: 'agentId and organization are required.' })
     return
   }
   // Broadcast agent status to all connected WebSocket clients
-  broadcastAgentStatus(agentId, organization)
+  broadcastAgentStatus(agentId, organization, status)
   res.json({ status: 'ok', message: 'Agent status broadcasted.' })
 })
-})
+
 
 // Protected API routes - require authentication
 app.get('/api/health', (req: Request, res: Response) => {
@@ -158,11 +158,12 @@ app.patch('/api/tasks/:id', authenticateToken, authorizeRoles(['admin']), async 
   res.json(task)
 })
 
-// Health check
+// Health check (duplicate - keep for reference)
 app.get('/api/health', (req: Request, res: Response) => {
   res.json({ status: 'ok', timestamp: new Date().toISOString(), user: req.user })
 })
 
+// WebSocket upgrade handler
 app.use('/ws', (req, res, next) => {
   wss.handleUpgrade(req, req.socket, buffer => {
     res.socket.detach();
@@ -170,24 +171,51 @@ app.use('/ws', (req, res, next) => {
   });
 });
 
-// Broadcast heartbeat to all connected clients
-app.listen(PORT, () => {
+// Start server FIRST, then initialize WebSocket
+const server = app.listen(PORT, () => {
   console.log(`Server running on http://localhost:${PORT}`)
 })
 
 // WebSocket server for real-time agent heartbeat updates
-const wss = new WebSocketServer({ noServer: true });
+const wss = new WebSocketServer({ noServer: });
 
 // Store connected clients and their agent status
-const clients = new Map<WebSocket, { agentId: string; organization: string }>();
+const clients = new Map<WebSocket, { agentId: string; organization: string; status: string }>();
 
-wss.on('connection', (ws: WebSocket) => {
+server.on('upgrade', (req, socket, head) => {
+  wss.handleUpgrade(req, socket, head, (ws) => {
+    wss.emit('connection', ws, req);
+  });
+});
+
+// Broadcast heartbeat to all connected clients
+function broadcastAgentStatus(agentId: string, organization: string, status: string | undefined) {
+  const message = JSON.stringify({
+    type: 'agent_status',
+    agentId,
+    organization,
+    status: status || 'idle',
+    timestamp: new Date().toISOString()
+  });
+  for (const clientWs of clients) {
+    if (clientWs.readyState === WebSocket.OPEN) {
+      clientWs.send(message);
+    }
+  }
+}
+
+// Handle WebSocket connection tracking
+wss.on('connection', (ws: WebSocket, request: any) => {
+  // Track client organization from request if available
+  const org = request?.headers?.['x-organization'] || 'default';
+  clients.set(ws, { agentId: '', organization: org, status: 'idle' });
+
   ws.on('message', (message: WebSocket.RawData) => {
     try {
       const data = JSON.parse(message.toString());
       if (data.type === 'heartbeat' && data.agentId) {
-        // Update client's agent info
-        clients.set(ws, { agentId: data.agentId, organization: data.organization });
+        // Update client's agent info and broadcast new status
+        clients.set(ws, { agentId: data.agentId, organization: data.organization, status: data.status || 'idle' });
         // Broadcast agent status to all other clients
         for (const [clientWs] of clients) {
           if (clientWs !== ws && clientWs.readyState === WebSocket.OPEN) {
@@ -195,6 +223,7 @@ wss.on('connection', (ws: WebSocket) => {
               type: 'agent_status',
               agentId: data.agentId,
               organization: data.organization,
+              status: data.status || 'idle',
               timestamp: new Date().toISOString()
             }));
           }
@@ -209,18 +238,3 @@ wss.on('connection', (ws: WebSocket) => {
     clients.delete(ws);
   });
 });
-
-// Upgrade HTTP request to WebSocket
-function broadcastAgentStatus(agentId: string, organization: string) {
-  const message = JSON.stringify({
-    type: 'agent_status',
-    agentId,
-    organization,
-    timestamp: new Date().toISOString()
-  });
-  for (const clientWs of clients) {
-    if (clientWs.readyState === WebSocket.OPEN) {
-      clientWs.send(message);
-    }
-  }
-}

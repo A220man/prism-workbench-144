@@ -14,10 +14,11 @@ interface Task {
   assignee: string;
 }
 
-interface WebSocketMessage {
+interface HeartbeatMessage {
   type: 'agent_status';
   agentId: string;
   organization: string;
+  status: string;
   timestamp: string;
 }
 
@@ -35,20 +36,20 @@ function App() {
 
     ws.onmessage = (event) => {
       try {
-        const msg: WebSocketMessage = JSON.parse(event.data);
+        const msg: HeartbeatMessage = JSON.parse(event.data);
         if (msg.type === 'agent_status') {
           setAgents(prev => {
             const existing = prev.find(a => a.id === msg.agentId);
             if (existing) {
               return prev.map(a =>
                 a.id === msg.agentId
-                  ? { ...a, status: msg.organization ? msg.organization : a.status }
+                  ? { ...a, status: msg.status || a.status }
                   : a
               );
             }
             // If agent not in list, add it with the status from heartbeat
             const org = msg.organization || 'default';
-            return [...prev, { id: msg.agentId, name: 'Unknown', role: 'unknown', status: org }];
+            return [...prev, { id: msg.agentId, name: 'Unknown', role: 'unknown', status: msg.status || 'idle' }];
           });
         }
       } catch (e) {
@@ -71,7 +72,7 @@ function App() {
   }, [agents]);
 
   return (
-    <div style={{ padding: '20px', fontFamily: 'system-ui, sans-serif' }}>
+    <div style={{ padding: '20px', fontFamily: 'system-ui', sans-serif }}>
       <header style={{ marginBottom: '30px' }}>
         <h1>Prism Workbench</h1>
         <p>AI Agent Orchestration Dashboard</p>
